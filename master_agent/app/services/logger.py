@@ -1,21 +1,14 @@
 import logging
 from pathlib import Path
-
-
 BASE_DIR = Path(
     __file__
 ).resolve().parents[2]
-
 LOG_DIR = BASE_DIR / "logs"
-
 LOG_DIR.mkdir(
     parents=True,
     exist_ok=True
 )
-
 LOG_FILE = LOG_DIR / "app.log"
-
-
 logging.basicConfig(
     level=logging.INFO,
     format=(
@@ -29,7 +22,5 @@ logging.basicConfig(
         logging.StreamHandler(),
     ],
 )
-
-
 def get_logger(name):
     return logging.getLogger(name)
