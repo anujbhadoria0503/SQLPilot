@@ -28,7 +28,8 @@ def query(request: QueryRequest):
                     "role": "user",
                     "content": request.query,
                 }
-            ]
+            ],
+            "sql_query": None,
         }
         logger.info(
             "Starting master query: %s",
@@ -52,12 +53,16 @@ def query(request: QueryRequest):
             "content",
             str(final_message),
         )
+        sql_query = result.get(
+            "sql_query"
+        )
         logger.info(
             "Master query completed"
         )
         return {
             "query": request.query,
             "response": response_text,
+            "sql_query": sql_query,
         }
     except HTTPException:
         raise

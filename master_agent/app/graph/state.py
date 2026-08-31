@@ -1,6 +1,7 @@
 from langgraph.graph import MessagesState
+from typing import Optional
 class MasterState(MessagesState):
     """
     Master Agent ka shared conversation state.
     """
-    pass
+    sql_query: Optional[str] = None
