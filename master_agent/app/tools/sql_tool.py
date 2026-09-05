@@ -1,84 +1,139 @@
+import os
 import re
 import subprocess
-from pathlib import Path
+import json
+
 from langchain_core.tools import tool
-BASE_DIR = Path(__file__).resolve().parents[3]
-SQL_PROJECT = BASE_DIR / "text-to-sql"
-SQL_PYTHON = SQL_PROJECT / ".venv" / "bin" / "python"
+
+from ..services.session_context import get_session_id
+
+
+SQL_PROJECT = os.path.abspath(
+    os.path.join(
+        os.path.dirname(__file__),
+        "../../../text-to-sql",
+    )
+)
+
+SQL_PYTHON = os.path.join(
+    SQL_PROJECT,
+    ".venv",
+    "bin",
+    "python",
+)
+
+
 @tool
 def call_sql_agent(query: str) -> str:
     """
-    Use this tool ONLY for questions that require SQL/database information.
-    Use this tool for:
-    - sales questions
-    - total sales
-    - average sales
-    - highest or lowest sales
-    - counts from database
-    - database tables and columns
-    - structured database data
-    - calculations based on database data
-    - SQL queries
-    Do NOT use this tool for information contained in uploaded PDF or DOCX
-    documents.
-    Do NOT use this tool for employee roles, employee departments, employee
-    names, employee status, policies, or other document-based information
-    when that information comes from an uploaded document.
+    Delegate a database/SQL question to the SQL specialist agent.
+
+    The SQL specialist agent itself decides when to call:
+    get_schema, validate_sql, and execute_sql.
     """
-    if not SQL_PYTHON.exists():
-        return "SQL Agent Python environment not found."
-    python_code = r'''
+
+    session_id = get_session_id()
+
+    if not session_id:
+        return "SQL session is not available."
+
+    python_code = """
 import sys
-from langchain_core.messages import HumanMessage
+
+sys.path.insert(0, ".")
+
 from app.graph.workflow import sql_graph
-query = sys.stdin.read().strip()
-if not query:
-    print("Empty SQL query received.")
-    sys.exit(0)
-state = {"messages": [HumanMessage(content=query)]}
-result = sql_graph.invoke(state)
+from langchain_core.messages import HumanMessage
+
+query = sys.stdin.read()
+
+result = sql_graph.invoke({
+    "messages": [
+        HumanMessage(content=query)
+    ]
+})
+
 messages = result.get("messages", [])
-if not messages:
-    print("SQL Agent returned no response.")
-    sys.exit(0)
-final_message = messages[-1]
-content = getattr(final_message, "content", "")
-print(str(content))
-'''
+
+# Capture the actual execute_sql ToolMessage result.
+for message in messages:
+    message_name = getattr(message, "name", "")
+    content = getattr(message, "content", "")
+
+    if message_name == "execute_sql":
+        print("[SQL_RESULT]")
+
+        try:
+            if isinstance(content, str):
+                parsed_content = json.loads(content)
+            else:
+                parsed_content = content
+
+            print(json.dumps(parsed_content))
+        except Exception:
+            print(str(content))
+
+        print("[/SQL_RESULT]")
+
+# Capture the final SQL Agent answer.
+for message in reversed(messages):
+    content = getattr(message, "content", "")
+
+    if not isinstance(content, str):
+        continue
+
+    if content.strip():
+        print(content)
+        break
+"""
+
+    env = os.environ.copy()
+    env["SQLPILOT_SESSION_ID"] = session_id
+
     try:
         process = subprocess.run(
-            [
-                str(SQL_PYTHON),
-                "-c",
-                python_code
-            ],
+            [SQL_PYTHON, "-c", python_code],
             input=query,
             text=True,
             capture_output=True,
             timeout=180,
-            cwd=SQL_PROJECT
+            cwd=SQL_PROJECT,
+            env=env,
         )
+
         if process.returncode != 0:
-            error = process.stderr.strip() or "SQL Agent failed."
-            return f"SQL Agent error: {error}"
-        response = process.stdout.strip()
-        if not response:
+            error = process.stderr.strip()
+
+            if not error:
+                error = process.stdout.strip()
+
+            return f"SQL Agent failed: {error}"
+
+        output = process.stdout.strip()
+
+        if not output:
             return "SQL Agent returned an empty response."
+
         sql_match = re.search(
             r"```sql\s*(.*?)\s*```",
-            response,
-            re.IGNORECASE | re.DOTALL
+            output,
+            re.DOTALL | re.IGNORECASE,
         )
+
         if sql_match:
-            sql_query = sql_match.group(1).strip()
+            sql = sql_match.group(1).strip()
+
             return (
                 f"[SQL_QUERY]\n"
-                f"{sql_query}\n"
+                f"{sql}\n"
                 f"[/SQL_QUERY]\n\n"
-                f"{response}"
+                f"{output}"
             )
-        return response
+
+        return output
+
     except subprocess.TimeoutExpired:
         return "SQL Agent timed out."
+
     except Exception as e:
         return f"SQL Agent failed: {e}"

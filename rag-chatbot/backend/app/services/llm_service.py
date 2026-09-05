@@ -1,59 +1,48 @@
 import os
+
 from dotenv import load_dotenv
 from groq import Groq
-from app.prompts.rag_prompt import (
-    SYSTEM_PROMPT,
-    build_rag_prompt
-)
-# ============================================================
-# LOAD ENVIRONMENT VARIABLES
-# ============================================================
+
+from app.prompts.rag_prompt import SYSTEM_PROMPT, build_rag_prompt
+
+
 load_dotenv()
-# ============================================================
-# GROQ CLIENT
-# ============================================================
+
 client = Groq(
     api_key=os.getenv("GROQ_API_KEY")
 )
-# ============================================================
-# ASK GROQ
-# ============================================================
-def ask_groq(
-    question: str,
-    context: str
-):
-    # --------------------------------------------------------
-    # BUILD RAG PROMPT
-    # --------------------------------------------------------
+
+
+MAX_CONTEXT_CHARS = 7000
+
+
+def ask_groq(question: str, context: str):
+
+    if not context:
+        context = "No relevant information was retrieved from the document."
+
+    if len(context) > MAX_CONTEXT_CHARS:
+        context = context[:MAX_CONTEXT_CHARS]
+
     prompt = build_rag_prompt(
         context=context,
-        question=question
+        question=question,
     )
-    # --------------------------------------------------------
-    # SEND REQUEST TO GROQ
-    # --------------------------------------------------------
+
     completion = client.chat.completions.create(
         model="qwen/qwen3.8-27b",
         messages=[
-            # ------------------------------------------------
-            # SYSTEM MESSAGE
-            # ------------------------------------------------
             {
                 "role": "system",
-                "content": SYSTEM_PROMPT
+                "content": SYSTEM_PROMPT,
             },
-            # ------------------------------------------------
-            # USER MESSAGE
-            # ------------------------------------------------
             {
                 "role": "user",
-                "content": prompt
-            }
+                "content": prompt,
+            },
         ],
         temperature=0.7,
-        max_tokens=512
+        max_tokens=512,
     )
-    # --------------------------------------------------------
-    # RETURN ANSWER
-    # --------------------------------------------------------
+
     return completion.choices[0].message.content

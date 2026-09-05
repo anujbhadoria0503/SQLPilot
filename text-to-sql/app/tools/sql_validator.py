@@ -1,9 +1,22 @@
 import re
 from langchain_core.tools import tool
-from sqlalchemy import text
-from ..database.connection import engine
+import os
+from sqlalchemy import text, create_engine
+from ..database.connection import get_database_path
 from ..services.logger import get_logger
 logger = get_logger(__name__)
+
+
+def get_engine():
+    session_id = os.getenv("SQLPILOT_SESSION_ID")
+    database_path = get_database_path(session_id)
+
+    return create_engine(
+        f"sqlite:///{database_path}",
+        connect_args={
+            "check_same_thread": False
+        }
+    )
 ALLOWED_COMMANDS = {
     "SELECT",
     "INSERT",
@@ -140,7 +153,7 @@ def validate_sql(sql: str) -> tuple[bool, str]:
                 "DELETE queries must contain a WHERE clause"
             )
     try:
-        with engine.connect() as connection:
+        with get_engine().connect() as connection:
             connection.execute(
                 text(
                     "EXPLAIN " + sql_without_comments

@@ -1,52 +1,95 @@
 from langchain_core.messages import SystemMessage
 from langgraph.graph import MessagesState
 from langgraph.prebuilt import ToolNode
+
 from ..services.llm_service import get_llm
 from ..tools.schema_tool import get_schema
 from ..tools.sql_validator import validate_sql
 from ..tools.sql_executor import execute_sql
+
+
 tools = [
     get_schema,
     validate_sql,
     execute_sql,
 ]
+
 llm = get_llm()
-llm_with_tools = llm.bind_tools(
-    tools
-)
-sys_msg = SystemMessage(
-    content="""
-You are a SQL database agent.
-Follow this workflow:
-1. Call get_schema() first.
-2. Understand the user's request.
-3. Generate SQL using only available tables and columns.
-4. Call validate_sql() before execution.
-5. Execute SQL only after successful validation.
-6. Return the generated SQL and final database result.
-Allowed operations:
+
+llm_with_tools = llm.bind_tools(tools)
+
+
+sys_msg = SystemMessage(content="""
+You are a SQL database specialist agent.
+
+You have three tools:
+
+1. get_schema
+2. validate_sql
+3. execute_sql
+
+IMPORTANT:
+The LLM must decide when to call each tool.
+
+Do NOT manually execute tools through Python code.
+
+For every database question:
+
+1. First call get_schema exactly once.
+2. Read the schema returned by get_schema.
+3. Generate SQL using only the returned schema.
+4. Call validate_sql with the generated SQL.
+5. If validation succeeds, call execute_sql with the same SQL.
+6. Read the result returned by execute_sql.
+7. After successful execute_sql, stop calling tools and return the
+   final answer containing the SQL query and the result.
+
+IMPORTANT TOOL RULES:
+
+- Never call get_schema more than once for the same request.
+- Never call validate_sql before get_schema.
+- Never call execute_sql before successful validation.
+- Never call validate_sql repeatedly for the same SQL.
+- Never call execute_sql repeatedly for the same SQL.
+- After successful execute_sql, do not call another tool.
+- Do not invent tables.
+- Do not invent columns.
+- Use only tables and columns returned by get_schema.
+
+Allowed SQL operations:
+
 SELECT
 INSERT
 UPDATE
 DELETE
+
 Never use:
+
 DROP
 ALTER
-CREATE
 TRUNCATE
-Never invent table or column names.
-Never execute SQL before validation.
-"""
-)
+CREATE
+ATTACH
+DETACH
+PRAGMA
+VACUUM
+
+UPDATE and DELETE must contain a WHERE clause.
+
+Return a clear final answer with:
+- SQL query
+- database result
+""")
+
+
 def assistant(state: MessagesState):
-    """
-    LLM ko current conversation/messages deta hai
-    aur uska response state mein add karta hai.
-    """
     response = llm_with_tools.invoke(
         [sys_msg] + state["messages"]
     )
+
     return {
         "messages": [response]
     }
+
+
 tool_node = ToolNode(tools)

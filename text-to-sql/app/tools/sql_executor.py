@@ -1,9 +1,22 @@
 from langchain_core.tools import tool
-from sqlalchemy import text
-from ..database.connection import engine
+import os
+from sqlalchemy import text, create_engine
+from ..database.connection import get_database_path
 from ..services.logger import get_logger
 from .sql_validator import validate_sql
 logger = get_logger(__name__)
+
+
+def get_engine():
+    session_id = os.getenv("SQLPILOT_SESSION_ID")
+    database_path = get_database_path(session_id)
+
+    return create_engine(
+        f"sqlite:///{database_path}",
+        connect_args={
+            "check_same_thread": False
+        }
+    )
 @tool
 def execute_sql(sql: str) -> dict:
     """
@@ -35,7 +48,7 @@ def execute_sql(sql: str) -> dict:
             "Executing SQL command: %s",
             command
         )
-        with engine.begin() as connection:
+        with get_engine().begin() as connection:
             result = connection.execute(
                 text(sql)
             )

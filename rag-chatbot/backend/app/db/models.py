@@ -111,3 +111,7 @@ class Document(Base):
     chunk = Column(
         Text
     )
+    session_id = Column(
+        String(36),
+        index=True
+    )
