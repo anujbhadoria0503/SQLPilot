@@ -5,24 +5,24 @@ from sqlalchemy import text, create_engine
 from ..database.connection import get_database_path
 from ..services.logger import get_logger
 logger = get_logger(__name__)
-
-
+# Create database engine for current session
 def get_engine():
     session_id = os.getenv("SQLPILOT_SESSION_ID")
     database_path = get_database_path(session_id)
-
     return create_engine(
         f"sqlite:///{database_path}",
         connect_args={
             "check_same_thread": False
         }
     )
+# Define allowed SQL commands
 ALLOWED_COMMANDS = {
     "SELECT",
     "INSERT",
     "UPDATE",
     "DELETE",
 }
+# Define blocked SQL keywords
 BLOCKED_KEYWORDS = {
     "DROP",
     "ALTER",

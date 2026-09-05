@@ -2,6 +2,7 @@ import mammoth
 from bs4 import BeautifulSoup
 from .common import clean_text, clean_cell
 from .table_utils import rows_to_markdown
+# Extract DOCX content using Mammoth and BeautifulSoup
 def extract_docx_document(
     docx_path
 ):
@@ -16,9 +17,7 @@ def extract_docx_document(
     print(
         f"Processing DOCX: {docx_path}"
     )
-    # --------------------------------------------------------
     # DOCX -> HTML
-    # --------------------------------------------------------
     with open(
         docx_path,
         "rb"
@@ -27,17 +26,13 @@ def extract_docx_document(
             docx_file
         )
     html = result.value
-    # --------------------------------------------------------
     # Mammoth warnings
-    # --------------------------------------------------------
     if result.messages:
         for message in result.messages:
             print(
                 f"Mammoth: {message}"
             )
-    # --------------------------------------------------------
-    # Debug: verify what Mammoth actually generated
-    # --------------------------------------------------------
+    # Verify detected tables
     table_count = len(
         BeautifulSoup(
             html,
@@ -47,23 +42,14 @@ def extract_docx_document(
     print(
         f"Mammoth HTML tables detected: {table_count}"
     )
-    # --------------------------------------------------------
     # HTML parser
-    # --------------------------------------------------------
     soup = BeautifulSoup(
         html,
         "html.parser"
     )
     sections = []
     current_heading = ""
-    # --------------------------------------------------------
-    # Process HTML in document order
-    #
-    # IMPORTANT:
-    # We iterate over direct document elements as much as
-    # possible and explicitly ignore <p> elements that are
-    # descendants of <table>.
-    # --------------------------------------------------------
+    # Process HTML elements in document order
     for element in soup.find_all(
         [
             "h1",
@@ -76,9 +62,7 @@ def extract_docx_document(
             "table"
         ]
     ):
-        # ====================================================
         # TABLE
-        # ====================================================
         if element.name == "table":
             rows = []
             for tr in element.find_all(
@@ -91,8 +75,7 @@ def extract_docx_document(
                     ],
                     recursive=False
                 )
-                # Some DOCX HTML can contain nested markup
-                # inside cells, so fall back if necessary.
+                # Fallback for nested cell markup
                 if not cells:
                     cells = tr.find_all(
                         [
@@ -134,15 +117,11 @@ def extract_docx_document(
                 "content": content
             })
             continue
-        # ====================================================
-        # IGNORE PARAGRAPHS THAT BELONG TO A TABLE
-        # ====================================================
+        # Ignore paragraphs inside tables
         if element.name == "p":
             if element.find_parent("table") is not None:
                 continue
-        # ====================================================
         # HEADING
-        # ====================================================
         if element.name in [
             "h1",
             "h2",
@@ -160,9 +139,7 @@ def extract_docx_document(
             if heading:
                 current_heading = heading
             continue
-        # ====================================================
         # PARAGRAPH
-        # ====================================================
         if element.name == "p":
             text = clean_text(
                 element.get_text(
@@ -200,4 +177,3 @@ def extract_docx_document(
         )
     )
     return sections
-

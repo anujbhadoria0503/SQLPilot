@@ -1,13 +1,9 @@
 from sentence_transformers import SentenceTransformer
-# ============================================================
-# EMBEDDING MODEL
-# ============================================================
+# Load embedding model
 model = SentenceTransformer(
     "BAAI/bge-large-en-v1.5"
 )
-# ============================================================
-# CREATE EMBEDDINGS
-# ============================================================
+# Create embeddings for document chunks
 def create_embeddings(chunks):
     if not chunks:
         return []

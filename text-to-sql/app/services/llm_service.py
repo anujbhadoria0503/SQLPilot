@@ -1,10 +1,12 @@
 import os
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
+# Load environment variables
 load_dotenv(
     "/Users/anujsarita/Documents/SQLPilot/text-to-sql/.env",
     override=True
 )
+# Create and return Groq LLM client
 def get_llm():
     """
     Groq LLM client return karta hai.

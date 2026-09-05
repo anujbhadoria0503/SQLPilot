@@ -11,6 +11,7 @@ from .table_utils import (
     remove_duplicate_lines,
     merge_tables,
 )
+# Extract text from page using OCR
 def ocr_page(page):
     pix = page.get_pixmap(
         matrix=pymupdf.Matrix(2, 2),
@@ -28,6 +29,7 @@ def ocr_page(page):
     return clean_text(
         text
     )
+# Extract native text or use OCR
 def extract_page_text(page):
     text = page.get_text(
         "text"
@@ -45,6 +47,7 @@ def extract_page_text(page):
     return ocr_page(
         page
     )
+# Extract text and tables from PDF
 def extract_document(
     pdf_path
 ):
@@ -60,14 +63,10 @@ def extract_document(
             f"{page_number + 1}/"
             f"{len(pdf)}"
         )
-        # ----------------------------------------------------
         # Skip TOC
-        # ----------------------------------------------------
         if page_number == 1:
             continue
-        # ----------------------------------------------------
-        # TABLES
-        # ----------------------------------------------------
+        # Extract tables
         page_tables = extract_tables(
             page
         )
@@ -85,9 +84,7 @@ def extract_document(
             table["bbox"]
             for table in page_tables
         ]
-        # ----------------------------------------------------
-        # TEXT
-        # ----------------------------------------------------
+        # Extract non-table text
         text_blocks = extract_non_table_text(
             page,
             table_bboxes
@@ -116,9 +113,7 @@ def extract_document(
                     continue
                 if is_footer(line):
                     continue
-                # ------------------------------------------------
-                # HEADING
-                # ------------------------------------------------
+                # Check for heading
                 if is_heading(line):
                     if line == current_heading:
                         continue
@@ -153,15 +148,11 @@ def extract_document(
                         "content": content
                     })
     pdf.close()
-    # --------------------------------------------------------
-    # MERGE TABLES
-    # --------------------------------------------------------
+    # Merge tables
     merged_tables = merge_tables(
         all_tables
     )
-    # --------------------------------------------------------
-    # ADD TABLE SECTIONS
-    # --------------------------------------------------------
+    # Add table sections
     for table in merged_tables:
         sections.append({
             "type": "table",
@@ -173,9 +164,7 @@ def extract_document(
             ),
             "content": table["content"]
         })
-    # --------------------------------------------------------
-    # SORT
-    # --------------------------------------------------------
+    # Sort sections
     sections.sort(
         key=lambda section: (
             section.get(
@@ -186,4 +175,3 @@ def extract_document(
         )
     )
     return sections
-

@@ -1,24 +1,21 @@
 from langchain_core.messages import SystemMessage
 from langgraph.graph import MessagesState
 from langgraph.prebuilt import ToolNode
-
 from ..services.llm_service import get_llm
 from ..tools.schema_tool import get_schema
 from ..tools.sql_validator import validate_sql
 from ..tools.sql_executor import execute_sql
-
-
+# Define available SQL tools
 tools = [
     get_schema,
     validate_sql,
     execute_sql,
 ]
-
+# Create LLM instance
 llm = get_llm()
-
+# Bind tools to LLM
 llm_with_tools = llm.bind_tools(tools)
-
-
+# Define system instructions for SQL agent
 sys_msg = SystemMessage(content="""
 You are a SQL database specialist agent.
 
@@ -80,16 +77,13 @@ Return a clear final answer with:
 - SQL query
 - database result
 """)
-
-
+# Invoke LLM with current conversation state
 def assistant(state: MessagesState):
     response = llm_with_tools.invoke(
         [sys_msg] + state["messages"]
     )
-
     return {
         "messages": [response]
     }
-
-
+# Create LangGraph tool node
 tool_node = ToolNode(tools)

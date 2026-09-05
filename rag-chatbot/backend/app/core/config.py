@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
 load_dotenv()
+# Load database configuration
 def get_config(key="ccplatform"):
     return {
         "userName": os.getenv("DB_USER"),

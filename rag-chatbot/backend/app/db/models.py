@@ -15,9 +15,7 @@ from sqlalchemy.orm import (
     relationship
 )
 Base = declarative_base()
-# =================================================
-# PYDANTIC MODELS
-# =================================================
+# Pydantic models
 class ChatRequest(BaseModel):
     message: str
     session_id: str | None = None
@@ -36,9 +34,7 @@ class ChatResponse(BaseModel):
     response: str
     session_id: str
     retrieved_chunks: List[RetrievedChunk]
-# =================================================
-# CONVERSATION TABLE
-# =================================================
+# Conversation table
 class Conversation(Base):
     __tablename__ = "conversations"
     session_id = Column(
@@ -63,9 +59,7 @@ class Conversation(Base):
         back_populates="conversation",
         cascade="all, delete-orphan"
     )
-# =================================================
-# MESSAGE TABLE
-# =================================================
+# Message table
 class Message(Base):
     __tablename__ = "messages"
     id = Column(
@@ -96,9 +90,7 @@ class Message(Base):
         "Conversation",
         back_populates="messages"
     )
-# =================================================
-# DOCUMENT TABLE
-# =================================================
+# Document table
 class Document(Base):
     __tablename__ = "documents"
     id = Column(

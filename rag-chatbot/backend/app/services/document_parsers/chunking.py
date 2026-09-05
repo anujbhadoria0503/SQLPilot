@@ -2,7 +2,7 @@ from .common import clean_text
 CUSTOM_CHUNKING = True
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 200
-# doc parse se aai sections
+# Create chunks directly from parsed document sections
 def custom_chunks(
     sections
 ):
@@ -38,6 +38,7 @@ def custom_chunks(
             chunk
         )
     return chunks
+# Create overlapping chunks from document sections
 def normal_chunks(
     sections,
     chunk_size=CHUNK_SIZE,
@@ -89,4 +90,3 @@ def normal_chunks(
                 chunk_size - overlap
             )
     return chunks
-

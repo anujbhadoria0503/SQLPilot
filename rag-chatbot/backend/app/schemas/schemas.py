@@ -1,5 +1,7 @@
 from pydantic import BaseModel
-class ChatRequest(BaseModel) :
-        message: str  
-class ChatResponse(BaseModel) :
-        response: str
+# Request model for chat messages
+class ChatRequest(BaseModel):
+    message: str
+# Response model for chat output
+class ChatResponse(BaseModel):
+    response: str

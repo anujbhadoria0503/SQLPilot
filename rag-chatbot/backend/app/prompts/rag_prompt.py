@@ -1,6 +1,4 @@
-# ============================================================
-# RAG SYSTEM PROMPT
-# ============================================================
+# RAG system prompt
 SYSTEM_PROMPT = """
 You are a helpful document question-answering assistant.
 Answer the user's question using only the information
@@ -9,9 +7,7 @@ If the answer is not present in the document context,
 say:
 "I could not find the answer in the uploaded document."
 """
-# ============================================================
-# BUILD USER PROMPT
-# ============================================================
+# Build user prompt with document context and question
 def build_rag_prompt(
     context: str,
     question: str

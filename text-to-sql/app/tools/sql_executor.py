@@ -5,18 +5,17 @@ from ..database.connection import get_database_path
 from ..services.logger import get_logger
 from .sql_validator import validate_sql
 logger = get_logger(__name__)
-
-
+# Create database engine for current session
 def get_engine():
     session_id = os.getenv("SQLPILOT_SESSION_ID")
     database_path = get_database_path(session_id)
-
     return create_engine(
         f"sqlite:///{database_path}",
         connect_args={
             "check_same_thread": False
         }
     )
+# Execute validated SQL query on database
 @tool
 def execute_sql(sql: str) -> dict:
     """

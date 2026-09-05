@@ -1,5 +1,6 @@
 from pathlib import Path
 import pandas as pd
+# Load CSV or Excel file
 def load_file(file_path):
     extension = Path(
         file_path
@@ -22,6 +23,7 @@ def load_file(file_path):
     raise ValueError(
         "Only CSV, XLSX and XLS files are supported."
     )
+# Get schema information from dataframe
 def get_file_schema(df):
     return [
         {

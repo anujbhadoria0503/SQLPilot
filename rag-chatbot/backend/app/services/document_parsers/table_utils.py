@@ -1,4 +1,5 @@
 from .common import clean_text, clean_cell, is_page_number, is_footer, is_heading
+# Extract and clean rows from table
 def extract_table_rows(table):
     rows = table.extract()
     if not rows:
@@ -33,6 +34,7 @@ def extract_table_rows(table):
         )
     ]
     return cleaned_rows
+# Convert table rows to markdown
 def rows_to_markdown(rows):
     if not rows:
         return ""
@@ -50,17 +52,13 @@ def rows_to_markdown(rows):
         )
     header = normalized_rows[0]
     markdown = []
-    # --------------------------------------------------------
     # Header
-    # --------------------------------------------------------
     markdown.append(
         "| "
         + " | ".join(header)
         + " |"
     )
-    # --------------------------------------------------------
     # Separator
-    # --------------------------------------------------------
     markdown.append(
         "| "
         + " | ".join(
@@ -68,9 +66,7 @@ def rows_to_markdown(rows):
         )
         + " |"
     )
-    # --------------------------------------------------------
     # Rows
-    # --------------------------------------------------------
     for row in normalized_rows[1:]:
         markdown.append(
             "| "
@@ -80,7 +76,7 @@ def rows_to_markdown(rows):
     return "\n".join(
         markdown
     )
-
+# Extract tables from page
 def extract_tables(page):
     tables = []
     try:
@@ -105,6 +101,7 @@ def extract_tables(page):
             f"on page {page.number + 1}: {e}"
         )
     return tables
+# Check whether two rectangles overlap
 def rectangles_overlap(
     rect1,
     rect2
@@ -116,6 +113,7 @@ def rectangles_overlap(
     if y1 <= b0 or b1 <= y0:
         return False
     return True
+# Check whether text block is inside table
 def block_inside_table(
     block,
     table_bboxes
@@ -135,6 +133,7 @@ def block_inside_table(
         ):
             return True
     return False
+# Extract text blocks outside tables
 def extract_non_table_text(
     page,
     table_bboxes
@@ -178,6 +177,7 @@ def extract_non_table_text(
         )
     )
     return text_blocks
+# Group nearby text blocks
 def group_text_blocks(blocks):
     if not blocks:
         return []
@@ -213,6 +213,7 @@ def group_text_blocks(blocks):
             current_group
         )
     return groups
+# Convert grouped blocks into text
 def group_to_text(group):
     parts = []
     for block in group:
@@ -226,6 +227,7 @@ def group_to_text(group):
     return "\n".join(
         parts
     ).strip()
+# Remove consecutive duplicate lines
 def remove_duplicate_lines(lines):
     result = []
     previous = None
@@ -242,6 +244,7 @@ def remove_duplicate_lines(lines):
         )
         previous = line
     return result
+# Get normalized table header
 def get_table_header(rows):
     if not rows:
         return []
@@ -249,6 +252,7 @@ def get_table_header(rows):
         clean_cell(cell).lower()
         for cell in rows[0]
     ]
+# Check whether two tables are the same
 def is_same_table(
     previous_table,
     current_table
@@ -273,18 +277,14 @@ def is_same_table(
     current_header = get_table_header(
         current_rows
     )
-    # --------------------------------------------------------
     # Same header
-    # --------------------------------------------------------
     if (
         previous_header
         and current_header
         and previous_header == current_header
     ):
         return True
-    # --------------------------------------------------------
     # Same columns + empty first row
-    # --------------------------------------------------------
     if (
         len(previous_rows[-1])
         ==
@@ -299,6 +299,7 @@ def is_same_table(
         if empty_count > 0:
             return True
     return False
+# Merge tables across pages
 def merge_tables(tables):
     if not tables:
         return []
@@ -374,4 +375,3 @@ def merge_tables(tables):
             current
         )
     return merged
-

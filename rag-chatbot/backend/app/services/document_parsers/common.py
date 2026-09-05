@@ -1,4 +1,5 @@
 import re
+# Clean and normalize text
 def clean_text(text):
     if text is None:
         return ""
@@ -22,6 +23,7 @@ def clean_text(text):
         text
     )
     return text.strip()
+# Check whether text is a page number
 def is_page_number(text):
     text = clean_text(text)
     if not text:
@@ -32,6 +34,7 @@ def is_page_number(text):
             text
         )
     )
+# Check whether text is a footer
 def is_footer(text):
     text = clean_text(text)
     if not text:
@@ -44,6 +47,7 @@ def is_footer(text):
         if text == pattern:
             return True
     return False
+# Clean table cell content
 def clean_cell(cell):
     if cell is None:
         return ""
@@ -63,6 +67,7 @@ def clean_cell(cell):
         "\\|"
     )
     return cell.strip()
+# Check whether a line is a heading
 def is_heading(line):
     line = clean_text(line)
     if not line:
@@ -75,17 +80,13 @@ def is_heading(line):
         return False
     if line.endswith("?"):
         return False
-    # --------------------------------------------------------
     # Numbered heading
-    # --------------------------------------------------------
     if re.match(
         r"^\d+(\.\d+)*\s+[A-Z].*",
         line
     ):
         return True
-    # --------------------------------------------------------
     # ALL CAPS heading
-    # --------------------------------------------------------
     if (
         line.upper() == line
         and any(
@@ -96,4 +97,3 @@ def is_heading(line):
     ):
         return True
     return False
-
