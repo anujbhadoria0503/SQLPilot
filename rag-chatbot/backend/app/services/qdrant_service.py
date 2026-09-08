@@ -1,29 +1,15 @@
 from qdrant_client import QdrantClient
-from qdrant_client.models import (
-    Distance,
-    VectorParams,
-    PointStruct,
-    Filter,
-    FieldCondition,
-    MatchValue,
-)
+from qdrant_client.models import Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue, FilterSelector
 import uuid
 import re
 from app.db.models import Document
 from app.db.connection import session_scope
 # Create Qdrant client
-client = QdrantClient(
-    path="./qdrant_data"
-)
+client = QdrantClient(path="./qdrant_data")
 # Define Qdrant collection name
 COLLECTION_NAME = "documents"
 # Save document embeddings to Qdrant
-def save_embeddings(
-    chunks,
-    embeddings,
-    filename,
-    session_id=None,
-):
+def save_embeddings(chunks, embeddings, filename, session_id=None):
     if chunks is None or len(chunks) == 0:
         print("No chunks to save.")
         return
@@ -38,9 +24,7 @@ def save_embeddings(
                 distance=Distance.COSINE,
             ),
         )
-        print(
-            f"Created Qdrant collection: {COLLECTION_NAME}"
-        )
+        print(f"Created Qdrant collection: {COLLECTION_NAME}")
     points = []
     for chunk, embedding in zip(chunks, embeddings):
         point_id = str(uuid.uuid4())
@@ -77,17 +61,37 @@ def save_embeddings(
         collection_name=COLLECTION_NAME,
         points=points,
     )
-    print(
-        f"Saved {len(points)} embeddings to Qdrant."
-    )
+    print(f"Saved {len(points)} embeddings to Qdrant.")
+# Permanently delete all Qdrant and Document records belonging to a session
+def delete_session_documents(session_id: str):
+    if not session_id or not session_id.strip():
+        raise ValueError("session_id is required.")
+    session_id = session_id.strip()
+    # Delete vectors from Qdrant
+    if client.collection_exists(COLLECTION_NAME):
+        session_filter = Filter(
+            must=[
+                FieldCondition(
+                    key="session_id",
+                    match=MatchValue(value=session_id),
+                )
+            ]
+        )
+        client.delete(
+            collection_name=COLLECTION_NAME,
+            points_selector=FilterSelector(filter=session_filter),
+        )
+    # Delete document chunks from MySQL
+    with session_scope() as session:
+        session.query(Document).filter(
+            Document.session_id == session_id
+        ).delete(synchronize_session=False)
+        session.commit()
 # Extract identifier from question
 def extract_identifier(question):
     if not question:
         return None
-    match = re.search(
-        r"\b[A-Za-z]{2,10}-\d{1,10}\b",
-        question,
-    )
+    match = re.search(r"\b[A-Za-z]{2,10}-\d{1,10}\b", question)
     if match:
         return match.group(0)
     return None
@@ -95,12 +99,7 @@ def extract_identifier(question):
 def extract_reg_id(question):
     return extract_identifier(question)
 # Search Qdrant by registration ID
-def search_by_reg_id(
-    reg_id,
-    limit=5,
-    filename=None,
-    session_id=None,
-):
+def search_by_reg_id(reg_id, limit=5, filename=None, session_id=None):
     matches = []
     offset = None
     while True:
@@ -120,37 +119,18 @@ def search_by_reg_id(
                 if payload.get("filename") != filename:
                     continue
             text = payload.get("text", "")
-            pattern = (
-                r"(?<![A-Za-z0-9])"
-                + re.escape(reg_id)
-                + r"(?![A-Za-z0-9])"
-            )
-            if re.search(
-                pattern,
-                text,
-                re.IGNORECASE,
-            ):
+            pattern = r"(?<![A-Za-z0-9])" + re.escape(reg_id) + r"(?![A-Za-z0-9])"
+            if re.search(pattern, text, re.IGNORECASE):
                 matches.append(
                     {
                         "id": str(point.id),
                         "score": 1.0,
                         "text": text,
-                        "filename": payload.get(
-                            "filename",
-                            "",
-                        ),
-                        "type": payload.get(
-                            "type",
-                            "",
-                        ),
+                        "filename": payload.get("filename", ""),
+                        "type": payload.get("type", ""),
                         "page": payload.get("page"),
-                        "last_page": payload.get(
-                            "last_page"
-                        ),
-                        "heading": payload.get(
-                            "heading",
-                            "",
-                        ),
+                        "last_page": payload.get("last_page"),
+                        "heading": payload.get("heading", ""),
                     }
                 )
         if next_offset is None:
@@ -158,36 +138,25 @@ def search_by_reg_id(
         offset = next_offset
     return matches[:limit]
 # Perform semantic vector search
-def semantic_search(
-    question_embedding,
-    top_k=5,
-    filename=None,
-    session_id=None,
-):
+def semantic_search(question_embedding, top_k=5, filename=None, session_id=None):
     query_filter_conditions = []
     if session_id is not None:
         query_filter_conditions.append(
             FieldCondition(
                 key="session_id",
-                match=MatchValue(
-                    value=session_id
-                ),
+                match=MatchValue(value=session_id),
             )
         )
     if filename:
         query_filter_conditions.append(
             FieldCondition(
                 key="filename",
-                match=MatchValue(
-                    value=filename
-                ),
+                match=MatchValue(value=filename),
             )
         )
     query_filter = None
     if query_filter_conditions:
-        query_filter = Filter(
-            must=query_filter_conditions
-        )
+        query_filter = Filter(must=query_filter_conditions)
     results = client.query_points(
         collection_name=COLLECTION_NAME,
         query=question_embedding.tolist(),
@@ -201,45 +170,21 @@ def semantic_search(
             {
                 "id": str(result.id),
                 "score": float(result.score),
-                "text": payload.get(
-                    "text",
-                    "",
-                ),
-                "filename": payload.get(
-                    "filename",
-                    "",
-                ),
-                "type": payload.get(
-                    "type",
-                    "",
-                ),
+                "text": payload.get("text", ""),
+                "filename": payload.get("filename", ""),
+                "type": payload.get("type", ""),
                 "page": payload.get("page"),
-                "last_page": payload.get(
-                    "last_page"
-                ),
-                "heading": payload.get(
-                    "heading",
-                    "",
-                ),
+                "last_page": payload.get("last_page"),
+                "heading": payload.get("heading", ""),
             }
         )
     return relevant_chunks
 # Choose exact identifier or semantic search
-def search_similar(
-    question_embedding,
-    top_k=5,
-    question=None,
-    filename=None,
-    session_id=None,
-):
+def search_similar(question_embedding, top_k=5, question=None, filename=None, session_id=None):
     if question:
-        identifier = extract_identifier(
-            question
-        )
+        identifier = extract_identifier(question)
         if identifier:
-            print(
-                f"\nExact identifier detected: {identifier}"
-            )
+            print(f"\nExact identifier detected: {identifier}")
             exact_results = search_by_reg_id(
                 identifier,
                 limit=top_k,
@@ -247,17 +192,10 @@ def search_similar(
                 session_id=session_id,
             )
             if exact_results:
-                print(
-                    f"Exact identifier matches found: "
-                    f"{len(exact_results)}"
-                )
+                print(f"Exact identifier matches found: {len(exact_results)}")
                 return exact_results
-            print(
-                "No exact identifier match found."
-            )
-    print(
-        "Using semantic Qdrant search..."
-    )
+            print("No exact identifier match found.")
+    print("Using semantic Qdrant search...")
     return semantic_search(
         question_embedding,
         top_k=top_k,

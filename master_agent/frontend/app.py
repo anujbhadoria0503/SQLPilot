@@ -15,7 +15,9 @@ st.set_page_config(
 )
 # Create a unique chat session
 def create_session():
-    return str(uuid.uuid4())
+    return str(
+        uuid.uuid4()
+    )
 # Initialize session ID
 if "session_id" not in st.session_state:
     st.session_state.session_id = create_session()
@@ -53,8 +55,14 @@ def load_history(session_id):
         if response.status_code == 200:
             data = response.json()
             return (
-                data.get("messages", []),
-                data.get("files", []),
+                data.get(
+                    "messages",
+                    [],
+                ),
+                data.get(
+                    "files",
+                    [],
+                ),
             )
     except requests.exceptions.RequestException:
         pass
@@ -239,12 +247,50 @@ def open_chat(session_id):
         files
     )
     st.session_state.last_uploaded_name = None
+# Permanently delete a chat session
+def delete_chat(session_id):
+    try:
+        response = requests.delete(
+            f"{MASTER_URL}/sessions/{session_id}",
+            timeout=90,
+        )
+        if response.status_code == 200:
+            if (
+                session_id
+                == st.session_state.session_id
+            ):
+                new_chat()
+            st.session_state.sessions = (
+                load_sessions()
+            )
+            return True, ""
+        return (
+            False,
+            response.text,
+        )
+    except requests.exceptions.ConnectionError:
+        return (
+            False,
+            "Could not connect to Master Agent backend.",
+        )
+    except requests.exceptions.Timeout:
+        return (
+            False,
+            "Session deletion timed out.",
+        )
+    except requests.exceptions.RequestException as e:
+        return (
+            False,
+            str(e),
+        )
 # Refresh available chat sessions
 st.session_state.sessions = (
     load_sessions()
 )
 with st.sidebar:
-    st.title("🤖 SQLPilot")
+    st.title(
+        "🤖 SQLPilot"
+    )
     if st.button(
         "➕ New Chat",
         use_container_width=True,
@@ -311,15 +357,35 @@ with st.sidebar:
                 st.session_state.session_id
             ):
                 continue
-            if st.button(
-                title,
-                key=f"chat_{session_id}",
-                use_container_width=True,
-            ):
-                open_chat(
-                    session_id
-                )
-                st.rerun()
+            chat_col, delete_col = st.columns(
+                [5, 1]
+            )
+            with chat_col:
+                if st.button(
+                    title,
+                    key=f"chat_{session_id}",
+                    use_container_width=True,
+                ):
+                    open_chat(
+                        session_id
+                    )
+                    st.rerun()
+            with delete_col:
+                if st.button(
+                    "🗑️",
+                    key=f"delete_{session_id}",
+                    help="Permanently delete this chat",
+                    use_container_width=True,
+                ):
+                    success, error = delete_chat(
+                        session_id
+                    )
+                    if success:
+                        st.rerun()
+                    else:
+                        st.error(
+                            f"Delete failed: {error}"
+                        )
 st.title(
     "🤖 SQLPilot"
 )
@@ -380,42 +446,74 @@ if query:
             )
             # Render actual SQL execution results as a proper table.
             if sql_result:
-                st.markdown("**📊 Database Results**")
-                if isinstance(sql_result, dict):
-                    rows = sql_result.get("rows", [])
-                    columns = sql_result.get("columns", [])
+                st.markdown(
+                    "**📊 Database Results**"
+                )
+                if isinstance(
+                    sql_result,
+                    dict,
+                ):
+                    rows = sql_result.get(
+                        "rows",
+                        [],
+                    )
+                    columns = sql_result.get(
+                        "columns",
+                        [],
+                    )
                     if rows:
                         st.dataframe(
                             pd.DataFrame(
                                 rows,
-                                columns=columns if columns else None,
+                                columns=(
+                                    columns
+                                    if columns
+                                    else None
+                                ),
                             ),
                             use_container_width=True,
                             hide_index=True,
                         )
-                    elif sql_result.get("rows_affected") is not None:
+                    elif (
+                        sql_result.get(
+                            "rows_affected"
+                        )
+                        is not None
+                    ):
                         st.dataframe(
                             pd.DataFrame(
-                                [{
-                                    "rows_affected":
-                                        sql_result.get("rows_affected")
-                                }]
+                                [
+                                    {
+                                        "rows_affected":
+                                            sql_result.get(
+                                                "rows_affected"
+                                            )
+                                    }
+                                ]
                             ),
                             use_container_width=True,
                             hide_index=True,
                         )
                     else:
-                        st.code(sql_result)
+                        st.code(
+                            sql_result
+                        )
                 else:
-                    st.code(sql_result)
+                    st.code(
+                        sql_result
+                    )
             # Render SQL results from Markdown if needed.
             table_pattern = re.compile(
                 r"(\|[^\n]+\|\n\|[-: |]+\|\n(?:\|[^\n]+\|\n?)+)",
                 re.MULTILINE,
             )
-            table_match = table_pattern.search(answer)
+            table_match = table_pattern.search(
+                answer
+            )
             if table_match:
-                table_text = table_match.group(1).strip()
+                table_text = (
+                    table_match.group(1).strip()
+                )
                 lines = [
                     line.strip()
                     for line in table_text.splitlines()
@@ -424,34 +522,61 @@ if query:
                 if len(lines) >= 3:
                     headers = [
                         cell.strip()
-                        for cell in lines[0].strip("|").split("|")
+                        for cell in lines[0]
+                        .strip("|")
+                        .split("|")
                     ]
                     rows = []
                     for line in lines[2:]:
                         values = [
                             cell.strip()
-                            for cell in line.strip("|").split("|")
+                            for cell in line
+                            .strip("|")
+                            .split("|")
                         ]
                         if len(values) == len(headers):
-                            rows.append(values)
+                            rows.append(
+                                values
+                            )
                     if rows:
-                        before_table = answer[:table_match.start()].strip()
-                        after_table = answer[table_match.end():].strip()
+                        before_table = (
+                            answer[
+                                :table_match.start()
+                            ].strip()
+                        )
+                        after_table = (
+                            answer[
+                                table_match.end():
+                            ].strip()
+                        )
                         if before_table:
-                            st.markdown(before_table)
+                            st.markdown(
+                                before_table
+                            )
                         st.dataframe(
-                            pd.DataFrame(rows, columns=headers),
+                            pd.DataFrame(
+                                rows,
+                                columns=headers,
+                            ),
                             use_container_width=True,
                             hide_index=True,
                         )
                         if after_table:
-                            st.markdown(after_table)
+                            st.markdown(
+                                after_table
+                            )
                     else:
-                        st.markdown(answer)
+                        st.markdown(
+                            answer
+                        )
                 else:
-                    st.markdown(answer)
+                    st.markdown(
+                        answer
+                    )
             else:
-                st.markdown(answer)
+                st.markdown(
+                    answer
+                )
             # Display generated SQL query
             if sql_query:
                 sql_text = (
@@ -476,8 +601,7 @@ if query:
                 st.session_state.messages.append(
                     {
                         "role": "assistant",
-                        "content":
-                            answer,
+                        "content": answer,
                     }
                 )
         else:

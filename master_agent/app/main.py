@@ -12,6 +12,7 @@ from .services.history import (
     get_history,
     get_files,
     get_sessions,
+    delete_session,
 )
 # Initialize Master Agent API
 app = FastAPI(
@@ -20,6 +21,8 @@ app = FastAPI(
 )
 logger = get_logger(__name__)
 RAG_HISTORY_URL = "http://127.0.0.1:8001/save-history"
+RAG_DELETE_URL = "http://127.0.0.1:8001/delete-session"
+SQL_DELETE_URL = "http://127.0.0.1:8002/delete-session"
 # Save Master Agent conversation history
 def save_master_history(
     session_id: str,
@@ -97,6 +100,107 @@ def register_file(request: RegisterFileRequest):
         "filename": request.filename,
         "file_type": request.file_type,
     }
+# Permanently delete a complete session
+@app.delete("/sessions/{session_id}")
+def delete_session_endpoint(session_id: str):
+    if not session_id.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="session_id is required.",
+        )
+    logger.info(
+        "Permanent session deletion requested: %s",
+        session_id,
+    )
+    rag_deleted = False
+    sql_deleted = False
+    try:
+        # Delete RAG data:
+        # Qdrant vectors, MySQL records and uploaded documents
+        rag_response = requests.delete(
+            RAG_DELETE_URL,
+            params={
+                "session_id": session_id,
+            },
+            timeout=60,
+        )
+        if rag_response.status_code != 200:
+            logger.error(
+                "RAG session deletion failed: %s",
+                rag_response.text,
+            )
+            raise HTTPException(
+                status_code=502,
+                detail=(
+                    "RAG session deletion failed: "
+                    f"{rag_response.text}"
+                ),
+            )
+        rag_deleted = True
+        # Delete SQL session database
+        sql_response = requests.delete(
+            SQL_DELETE_URL,
+            params={
+                "session_id": session_id,
+            },
+            timeout=60,
+        )
+        if sql_response.status_code != 200:
+            logger.error(
+                "SQL session deletion failed: %s",
+                sql_response.text,
+            )
+            raise HTTPException(
+                status_code=502,
+                detail=(
+                    "SQL session deletion failed: "
+                    f"{sql_response.text}"
+                ),
+            )
+        sql_deleted = True
+        # Delete Master Agent local history/files
+        delete_session(session_id)
+        logger.info(
+            "Permanent session deletion completed: %s",
+            session_id,
+        )
+        return {
+            "success": True,
+            "session_id": session_id,
+            "rag_deleted": rag_deleted,
+            "sql_deleted": sql_deleted,
+            "master_deleted": True,
+            "message": "Session permanently deleted.",
+        }
+    except HTTPException:
+        raise
+    except requests.exceptions.Timeout:
+        logger.exception(
+            "Session deletion timed out: %s",
+            session_id,
+        )
+        raise HTTPException(
+            status_code=504,
+            detail="Session deletion request timed out.",
+        )
+    except requests.exceptions.ConnectionError:
+        logger.exception(
+            "Session deletion backend unavailable: %s",
+            session_id,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="Required backend is not reachable.",
+        )
+    except Exception as e:
+        logger.exception(
+            "Permanent session deletion failed: %s",
+            session_id,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail=str(e),
+        )
 # Process user query through Master Agent
 @app.post("/query")
 def query(request: QueryRequest):
@@ -172,9 +276,13 @@ def query(request: QueryRequest):
             re.DOTALL,
         )
         if sql_result_match:
-            raw_sql_result = sql_result_match.group(1).strip()
+            raw_sql_result = (
+                sql_result_match.group(1).strip()
+            )
             try:
-                sql_result = json.loads(raw_sql_result)
+                sql_result = json.loads(
+                    raw_sql_result
+                )
             except Exception:
                 sql_result = raw_sql_result
             response_text = re.sub(

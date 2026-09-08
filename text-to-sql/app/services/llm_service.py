@@ -21,5 +21,6 @@ def get_llm():
     return ChatGroq(
         model="qwen/qwen3.6-27b",
         temperature=0,
+        max_tokens=512,
         api_key=api_key,
     )

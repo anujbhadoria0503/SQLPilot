@@ -1,4 +1,5 @@
 import json
+import shutil
 from datetime import datetime
 from pathlib import Path
 # Set base project directory
@@ -30,66 +31,47 @@ def _read_json(path: Path, default):
 def _write_json(path: Path, data):
     temp = path.with_suffix(".tmp")
     with open(temp, "w", encoding="utf-8") as file:
-        json.dump(
-            data,
-            file,
-            ensure_ascii=False,
-            indent=2,
-        )
+        json.dump(data, file, ensure_ascii=False, indent=2)
     temp.replace(path)
 # Get conversation history for a session
 def get_history(session_id: str):
-    return _read_json(
-        _history_file(session_id),
-        [],
-    )
+    return _read_json(_history_file(session_id), [])
 # Add a message to session history
-def add_message(
-    session_id: str,
-    role: str,
-    content: str,
-):
+def add_message(session_id: str, role: str, content: str):
     history = get_history(session_id)
-    history.append(
-        {
-            "role": role,
-            "content": content,
-            "created_at": datetime.utcnow().isoformat(),
-        }
-    )
-    _write_json(
-        _history_file(session_id),
-        history,
-    )
+    history.append({
+        "role": role,
+        "content": content,
+        "created_at": datetime.utcnow().isoformat(),
+    })
+    _write_json(_history_file(session_id), history)
 # Get uploaded files for a session
 def get_files(session_id: str):
-    return _read_json(
-        _files_file(session_id),
-        [],
-    )
+    return _read_json(_files_file(session_id), [])
 # Add or update a file for a session
-def add_file(
-    session_id: str,
-    filename: str,
-    file_type: str,
-):
+def add_file(session_id: str, filename: str, file_type: str):
     files = get_files(session_id)
     for existing in files:
         if existing.get("filename") == filename:
             existing["file_type"] = file_type
             break
     else:
-        files.append(
-            {
-                "filename": filename,
-                "file_type": file_type,
-                "uploaded_at": datetime.utcnow().isoformat(),
-            }
-        )
-    _write_json(
-        _files_file(session_id),
-        files,
-    )
+        files.append({
+            "filename": filename,
+            "file_type": file_type,
+            "uploaded_at": datetime.utcnow().isoformat(),
+        })
+    _write_json(_files_file(session_id), files)
+# Permanently delete Master Agent session data
+def delete_session(session_id: str):
+    session_id = session_id.strip()
+    if not session_id:
+        raise ValueError("session_id is required.")
+    session_path = SESSIONS_DIR / session_id
+    if session_path.exists():
+        if not session_path.is_dir():
+            raise ValueError("Session path is not a directory.")
+        shutil.rmtree(session_path)
 # Get all active sessions
 def get_sessions():
     result = []
@@ -110,21 +92,15 @@ def get_sessions():
                 if content:
                     title = content[:50]
                     break
-        result.append(
-            {
-                "session_id": session_id,
-                "title": title,
-                "messages": history,
-                "files": files,
-            }
-        )
+        result.append({
+            "session_id": session_id,
+            "title": title,
+            "messages": history,
+            "files": files,
+        })
     # Sort sessions by latest message time
     result.sort(
-        key=lambda item: (
-            item["messages"][-1].get("created_at", "")
-            if item["messages"]
-            else ""
-        ),
+        key=lambda item: item["messages"][-1].get("created_at", "") if item["messages"] else "",
         reverse=True,
     )
     return result
