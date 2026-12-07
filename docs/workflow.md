@@ -101,17 +101,6 @@ The Master Agent's system instructions allow both `call_sql_agent` and `call_rag
 - SQL data is stored in a session-specific SQLite file under the Master Agent session directory.
 - The Master Agent's `DELETE /sessions/{session_id}` route calls the RAG `/delete-session` endpoint and SQL `/delete-session` endpoint, then removes its own JSON session directory.
 
-```mermaid
-flowchart TD
-    A[DELETE /sessions/{session_id}] --> B[Master Agent API]
-    B --> C[DELETE RAG /delete-session]
-    C --> D[Delete Qdrant vectors, MySQL rows and uploaded files]
-    D --> E[DELETE SQL /delete-session]
-    E --> F[Delete session.db]
-    F --> G[Delete Master Agent JSON session folder]
-    G --> H[Return deletion status]
-```
-
 ## 7. API endpoints at a glance
 
 | Service | Method | Endpoint | Purpose |
