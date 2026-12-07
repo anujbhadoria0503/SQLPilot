@@ -286,15 +286,6 @@ These are application-level checks, not a guarantee that every generated or dest
 
 A new chat receives a new session ID. The session ID is passed to the SQL and RAG services so that their data can be scoped to that chat. The Master Agent's delete-session route requests deletion from the RAG and SQL services and then removes its local JSON session directory.
 
-## Limitations and implementation notes
-
-- The application is designed to run locally; the checked-in startup script binds the APIs to `127.0.0.1`.
-- The Master Agent delegates RAG questions to an HTTP RAG service; the document retrieval path is implemented in that service rather than as a separate LangGraph graph.
-- The RAG service requires the MySQL settings in its environment and a compatible MySQL schema/database.
-- The Text-to-SQL LLM service currently references a machine-specific dotenv path.
-- The repository does not currently include a Text-to-SQL `requirements.txt`.
-- No claim is made here that the services have been deployed, load-tested or security-audited.
-
 ## Detailed documentation
 
 - [Architecture](docs/architecture.md)
