@@ -2,8 +2,6 @@
 
 SQLPilot is a local, multi-service assistant that routes a user's question to either a structured-data workflow or an uploaded-document question-answering workflow. The repository contains a Streamlit interface, a LangGraph-based Master Agent, a Text-to-SQL service, and a document RAG service.
 
-> **Documentation note:** This README describes the implementation currently present in this repository. It does not claim that the services are deployed publicly. The application is started locally using `run_all.sh`.
-
 ## Contents
 
 - [What it does](#what-it-does)
