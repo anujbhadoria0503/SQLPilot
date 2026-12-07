@@ -25,7 +25,6 @@ SQLPilot supports two kinds of user-provided data:
 | CSV | Yes | Text-to-SQL |
 | PDF | Yes | Document RAG |
 | DOCX | Yes | Document RAG |
-| XLSX / XLS | Not exposed by the current Streamlit uploader; accepted by the SQL API | Text-to-SQL |
 
 After a file is uploaded, the user can ask natural-language questions through the chat interface.
 
